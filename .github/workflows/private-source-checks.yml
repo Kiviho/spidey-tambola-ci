@@ -8,6 +8,7 @@ on:
         required: true
         type: choice
         options:
+          - performance-build-fixes-20261210
           - fix-verification-20261210
           - launch-readiness-work-20261208
         default: fix-verification-20261210
@@ -25,7 +26,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out private source (read-only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Kiviho/Spidey-Tambola-
           ref: ${{ inputs.ref }}
@@ -117,7 +118,7 @@ jobs:
       PGDATABASE: postgres
     steps:
       - name: Check out private source (read-only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Kiviho/Spidey-Tambola-
           ref: ${{ inputs.ref }}
