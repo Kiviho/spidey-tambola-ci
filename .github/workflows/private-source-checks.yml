@@ -8,6 +8,7 @@ on:
         required: true
         type: choice
         options:
+          - performance-build-fixes-20261210
           - fix-verification-20261210
           - launch-readiness-work-20261208
         default: fix-verification-20261210
