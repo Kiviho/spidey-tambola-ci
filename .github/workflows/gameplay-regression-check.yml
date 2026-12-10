@@ -10,6 +10,7 @@ on:
         options:
           - gameplay-regression-tests-20261210
           - countdown-audio-fix-20261210
+          - countdown-sync-single-voice-20261210
         default: gameplay-regression-tests-20261210
 
 permissions:
