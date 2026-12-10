@@ -1,0 +1,189 @@
+name: Spidey Tambola Private Source Checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Private source branch to verify
+        required: true
+        type: choice
+        options:
+          - fix-verification-20261210
+          - launch-readiness-work-20261208
+        default: fix-verification-20261210
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spidey-tambola-private-source-checks
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: Generate coordinated match fixtures
+        working-directory: source
+        run: bun run scripts/export-coordinated-match-fixtures.ts
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Production build check
+        working-directory: source
+        run: bun run build
+
+      - name: Frontend regression tests
+        working-directory: source
+        run: bun run test:frontend
+
+      - name: Admin authentication and session tests
+        working-directory: source
+        run: bun run test:auth
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
+      - name: Run server-side contract tests
+        working-directory: source
+        run: |
+          deno test --allow-read=supabase/tests/fixtures/coordinated_match_snapshots.json supabase/functions/_shared/sharedMatchSnapshotValidation_test.ts
+          deno test supabase/functions/_shared/guestTicketReservationContract_test.ts
+          deno test supabase/functions/_shared/guestBookingStatusContract_test.ts
+          deno test supabase/functions/_shared/adminBookingManagementContract_test.ts
+          deno test supabase/functions/_shared/adminMatchResetContract_test.ts
+          deno test --allow-read=supabase/tests/fixtures/coordinated_match_snapshots.json supabase/functions/_shared/adminMatchStateContract_test.ts
+          deno test supabase/functions/_shared/adminAppDataContract_test.ts
+          deno test supabase/functions/_shared/adminBookingStateContract_test.ts
+          deno test supabase/functions/_shared/adminLiveCallContract_test.ts
+          deno test supabase/functions/_shared/adminAutoCallControlContract_test.ts
+          deno test supabase/functions/_shared/sharedStorageStatusContract_test.ts
+
+      - name: Check Edge Functions
+        working-directory: source
+        run: |
+          deno check supabase/functions/guest-ticket-reservation/index.ts
+          deno check supabase/functions/guest-booking-status/index.ts
+          deno check supabase/functions/shared-match-state/index.ts
+          deno check supabase/functions/admin-booking-management/index.ts
+          deno check supabase/functions/admin-match-reset/index.ts
+          deno check supabase/functions/admin-match-state/index.ts
+          deno check supabase/functions/admin-app-data/index.ts
+          deno check supabase/functions/admin-booking-state/index.ts
+          deno check supabase/functions/admin-live-call/index.ts
+          deno check supabase/functions/admin-auto-call-control/index.ts
+          deno check supabase/functions/admin-shared-storage-status/index.ts
+
+  game-storage-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: spidey-test-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: spidey-test-only
+      PGDATABASE: postgres
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies and generate fixtures
+        working-directory: source
+        run: |
+          bun install --frozen-lockfile
+          bun run scripts/export-coordinated-match-fixtures.ts
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare isolated PostgreSQL test roles
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA extensions;
+          CREATE EXTENSION pgcrypto WITH SCHEMA extensions;
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE SCHEMA private_app;
+          CREATE FUNCTION private_app.validate_admin_session_internal(p_session_token text)
+          RETURNS jsonb LANGUAGE sql STABLE AS $auth_stub$
+            SELECT CASE p_session_token
+              WHEN 'invalid-main-admin-session' THEN jsonb_build_object('valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440304', 'role', 'main_admin', 'username', 'invalid_main_admin', 'permissions', NULL)
+              WHEN 'main-admin-test-session' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440301', 'role', 'main_admin', 'username', 'main_admin', 'permissions', NULL)
+              WHEN 'assistant-with-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440302', 'role', 'assistant_admin', 'username', 'booking_assistant', 'permissions', jsonb_build_object('manageBookings', true))
+              WHEN 'assistant-without-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303', 'role', 'assistant_admin', 'username', 'read_only_assistant', 'permissions', jsonb_build_object('manageBookings', false))
+              WHEN 'assistant-announcements-only' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440305', 'role', 'assistant_admin', 'username', 'announcements_assistant', 'permissions', jsonb_build_object('manageAnnouncements', true, 'manageWhatsappSettings', false))
+              WHEN 'assistant-whatsapp-only' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440306', 'role', 'assistant_admin', 'username', 'whatsapp_assistant', 'permissions', jsonb_build_object('manageAnnouncements', false, 'manageWhatsappSettings', true))
+              WHEN 'assistant-with-booking-state-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440307', 'role', 'assistant_admin', 'username', 'booking_state_assistant', 'permissions', jsonb_build_object('toggleBookingOpenClosed', true))
+              WHEN 'assistant-with-live-call-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440308', 'role', 'assistant_admin', 'username', 'live_call_assistant', 'permissions', jsonb_build_object('manageLiveCalling', true))
+              WHEN 'assistant-without-live-call-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440309', 'role', 'assistant_admin', 'username', 'read_only_live_assistant', 'permissions', jsonb_build_object('manageLiveCalling', false))
+              ELSE NULL
+            END;
+          $auth_stub$;
+          CREATE FUNCTION private_app.normalize_client_ip(p_client_ip text)
+          RETURNS text LANGUAGE sql IMMUTABLE AS $ip_stub$
+            SELECT host(p_client_ip::inet);
+          $ip_stub$;
+          SQL
+
+      - name: Apply migrations and run rollback-only SQL tests
+        working-directory: source
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Guest_Reservation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Admin_Booking_Operations.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Initialization_Status.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Admin_Match_State_Writes.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_admin_match_state_writes.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_guest_reservation.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Admin_App_Settings.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Admin_Booking_State.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_admin_booking_operations.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_admin_app_settings.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_admin_booking_state.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Live_Calling.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_live_calling.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Auto_Call_Control.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_auto_call_control.test.sql
