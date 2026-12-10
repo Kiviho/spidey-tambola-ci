@@ -9,6 +9,7 @@ on:
         type: choice
         options:
           - gameplay-regression-tests-20261210
+          - countdown-audio-fix-20261210
         default: gameplay-regression-tests-20261210
 
 permissions:
