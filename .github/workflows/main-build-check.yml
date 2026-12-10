@@ -1,0 +1,64 @@
+name: Spidey Tambola Main Branch Build Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Private source branch to verify
+        required: true
+        type: choice
+        options:
+          - main-performance-fixes-20261210
+        default: main-performance-fixes-20261210
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spidey-tambola-main-build-check
+  cancel-in-progress: true
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Production build
+        working-directory: source
+        shell: bash
+        run: |
+          set -o pipefail
+          bun run build 2>&1 | tee ../build-output.log
+
+      - name: Verify bundle and Vite warning fixes
+        shell: bash
+        run: |
+          if grep -Fq 'The `__dirname`' build-output.log; then
+            echo "Vite __dirname warning is still present."
+            exit 1
+          fi
+          if grep -Fq 'Some chunks are larger than 500 kB' build-output.log; then
+            echo "Oversized JavaScript chunk warning is still present."
+            exit 1
+          fi
+          echo "No Vite __dirname warning or >500 kB chunk warning detected."
