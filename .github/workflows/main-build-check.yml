@@ -11,6 +11,7 @@ on:
           - main
           - main-performance-fixes-20261210
           - countdown-audio-fix-20261210
+          - countdown-sync-single-voice-20261210
         default: main
 
 permissions:
