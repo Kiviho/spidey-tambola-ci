@@ -8,8 +8,9 @@ on:
         required: true
         type: choice
         options:
+          - main
           - main-performance-fixes-20261210
-        default: main-performance-fixes-20261210
+        default: main
 
 permissions:
   contents: read
