@@ -1,0 +1,52 @@
+name: Spidey Tambola Gameplay Regression Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Private source branch to verify
+        required: true
+        type: choice
+        options:
+          - gameplay-regression-tests-20261210
+        default: gameplay-regression-tests-20261210
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spidey-tambola-gameplay-regression-check
+  cancel-in-progress: true
+
+jobs:
+  gameplay-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: Run gameplay regression tests
+        working-directory: source
+        run: bun run test
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Production build
+        working-directory: source
+        run: bun run build
