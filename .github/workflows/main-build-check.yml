@@ -16,6 +16,7 @@ on:
           - admin-session-role-hardening-20261211
           - backup-failure-protection-20261211
           - booking-save-verification-20261211
+          - saved-ticket-validation-20261211
         default: main
 
 permissions:
