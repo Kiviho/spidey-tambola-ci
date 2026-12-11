@@ -25,6 +25,7 @@ on:
           - feat/connect-server-admin-auth-ui
           - fix/admin-management-action-payloads
           - fix/edge-functions-custom-auth-config
+          - fix/admin-auth-request-validation
         default: gameplay-regression-tests-20261210
 
 permissions:
