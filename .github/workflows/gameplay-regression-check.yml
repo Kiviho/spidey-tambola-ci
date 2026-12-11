@@ -28,6 +28,7 @@ on:
           - fix/admin-auth-request-validation
           - fix/admin-edge-function-cors-allowlist
           - fix/admin-passcode-minimum-strength
+          - fix/admin-login-input-bounds
         default: gameplay-regression-tests-20261210
 
 permissions:
