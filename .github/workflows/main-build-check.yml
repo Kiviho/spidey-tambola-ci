@@ -31,6 +31,9 @@ on:
           - fix/admin-login-input-bounds
           - security/admin-request-body-size-limit
           - security/redact-admin-edge-error-logs
+          - security/validate-admin-auth-error-fields
+          - security/validate-assistant-admin-record-responses
+          - security/no-store-admin-responses
         default: main
 
 permissions:

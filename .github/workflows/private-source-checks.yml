@@ -12,6 +12,9 @@ on:
           - main-performance-fixes-20261210
           - fix-verification-20261210
           - launch-readiness-work-20261208
+          - security/validate-admin-auth-error-fields
+          - security/validate-assistant-admin-record-responses
+          - security/no-store-admin-responses
         default: fix-verification-20261210
 
 permissions:
