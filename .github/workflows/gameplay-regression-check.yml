@@ -16,6 +16,7 @@ on:
           - backup-failure-protection-20261211
           - booking-save-verification-20261211
           - saved-ticket-validation-20261211
+          - calling-sequence-validation-20261211
         default: gameplay-regression-tests-20261210
 
 permissions:
