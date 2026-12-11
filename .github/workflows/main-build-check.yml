@@ -24,6 +24,7 @@ on:
           - booking-approval-removal-save-guard-20261211
           - match-state-save-guard-20261211
           - feat/connect-server-admin-auth-ui
+          - fix/edge-functions-custom-auth-config
         default: main
 
 permissions:
