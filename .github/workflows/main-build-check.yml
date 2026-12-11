@@ -15,6 +15,7 @@ on:
           - countdown-display-cadence-20261210
           - admin-session-role-hardening-20261211
           - backup-failure-protection-20261211
+          - booking-save-verification-20261211
         default: main
 
 permissions:
