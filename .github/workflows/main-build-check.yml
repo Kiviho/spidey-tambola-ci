@@ -22,6 +22,7 @@ on:
           - star-pattern-validation-20261211
           - booking-rejection-state-guard-20261211
           - booking-approval-removal-save-guard-20261211
+          - match-state-save-guard-20261211
         default: main
 
 permissions:
