@@ -49,13 +49,20 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
       - name: Install locked dependencies
         working-directory: source
         run: bun install --frozen-lockfile
 
-      - name: Run gameplay regression tests
+      - name: Run application regression tests
         working-directory: source
-        run: bun run test
+        run: bun test src
+
+      - name: Run Supabase Edge Function tests
+        working-directory: source
+        run: deno test --allow-net supabase/functions
 
       - name: TypeScript check
         working-directory: source
