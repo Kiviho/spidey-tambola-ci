@@ -30,6 +30,7 @@ on:
           - fix/admin-passcode-minimum-strength
           - fix/admin-login-input-bounds
           - security/admin-request-body-size-limit
+          - security/redact-admin-edge-error-logs
         default: gameplay-regression-tests-20261210
 
 permissions:
