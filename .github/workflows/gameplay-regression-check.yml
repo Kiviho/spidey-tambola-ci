@@ -17,6 +17,7 @@ on:
           - booking-save-verification-20261211
           - saved-ticket-validation-20261211
           - calling-sequence-validation-20261211
+          - coordinated-match-regression-tests-20261211
         default: gameplay-regression-tests-20261210
 
 permissions:
