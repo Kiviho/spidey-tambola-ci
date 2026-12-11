@@ -26,6 +26,7 @@ on:
           - feat/connect-server-admin-auth-ui
           - fix/edge-functions-custom-auth-config
           - fix/admin-auth-request-validation
+          - fix/admin-edge-function-cors-allowlist
         default: main
 
 permissions:
