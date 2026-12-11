@@ -14,6 +14,7 @@ on:
           - countdown-sync-single-voice-20261210
           - countdown-display-cadence-20261210
           - admin-session-role-hardening-20261211
+          - backup-failure-protection-20261211
         default: main
 
 permissions:
