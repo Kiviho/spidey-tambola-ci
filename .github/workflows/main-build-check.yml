@@ -29,6 +29,7 @@ on:
           - fix/admin-edge-function-cors-allowlist
           - fix/admin-passcode-minimum-strength
           - fix/admin-login-input-bounds
+          - security/admin-request-body-size-limit
         default: main
 
 permissions:
