@@ -24,6 +24,7 @@ on:
           - match-state-save-guard-20261211
           - feat/connect-server-admin-auth-ui
           - fix/admin-management-action-payloads
+          - fix/edge-functions-custom-auth-config
         default: gameplay-regression-tests-20261210
 
 permissions:
