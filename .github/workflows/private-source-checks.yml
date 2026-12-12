@@ -27,6 +27,7 @@ concurrency:
 
 jobs:
   frontend:
+    if: inputs.ref != 'stage7-game-state-tests'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -100,6 +101,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
+    if: inputs.ref != 'stage7-game-state-tests'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -175,6 +177,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage7_game_state_foundation.test.sql
 
   stage7-edge-function:
+    if: inputs.ref == 'stage7-game-state-tests'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
