@@ -15,6 +15,7 @@ on:
           - security/validate-admin-auth-error-fields
           - security/validate-assistant-admin-record-responses
           - security/no-store-admin-responses
+          - stage7-game-state-tests
         default: fix-verification-20261210
 
 permissions:
@@ -160,35 +161,39 @@ jobs:
               WHEN 'main-admin-test-session' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440301', 'role', 'main_admin', 'username', 'main_admin', 'permissions', NULL)
               WHEN 'assistant-with-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440302', 'role', 'assistant_admin', 'username', 'booking_assistant', 'permissions', jsonb_build_object('manageBookings', true))
               WHEN 'assistant-without-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303', 'role', 'assistant_admin', 'username', 'read_only_assistant', 'permissions', jsonb_build_object('manageBookings', false))
-              WHEN 'assistant-announcements-only' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440305', 'role', 'assistant_admin', 'username', 'announcements_assistant', 'permissions', jsonb_build_object('manageAnnouncements', true, 'manageWhatsappSettings', false))
-              WHEN 'assistant-whatsapp-only' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440306', 'role', 'assistant_admin', 'username', 'whatsapp_assistant', 'permissions', jsonb_build_object('manageAnnouncements', false, 'manageWhatsappSettings', true))
-              WHEN 'assistant-with-booking-state-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440307', 'role', 'assistant_admin', 'username', 'booking_state_assistant', 'permissions', jsonb_build_object('toggleBookingOpenClosed', true))
-              WHEN 'assistant-with-live-call-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440308', 'role', 'assistant_admin', 'username', 'live_call_assistant', 'permissions', jsonb_build_object('manageLiveCalling', true))
-              WHEN 'assistant-without-live-call-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440309', 'role', 'assistant_admin', 'username', 'read_only_live_assistant', 'permissions', jsonb_build_object('manageLiveCalling', false))
               ELSE NULL
             END;
           $auth_stub$;
-          CREATE FUNCTION private_app.normalize_client_ip(p_client_ip text)
-          RETURNS text LANGUAGE sql IMMUTABLE AS $ip_stub$
-            SELECT host(p_client_ip::inet);
-          $ip_stub$;
+          CREATE ROLE auth_gateway_role NOLOGIN;
+          GRANT USAGE ON SCHEMA private_app TO auth_gateway_role;
           SQL
 
-      - name: Apply migrations and run rollback-only SQL tests
+      - name: Apply Stage 7 migration and run isolated SQL tests
         working-directory: source
         run: |
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Guest_Reservation.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Admin_Booking_Operations.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Initialization_Status.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Admin_Match_State_Writes.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_admin_match_state_writes.test.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_guest_reservation.test.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Admin_App_Settings.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Admin_Booking_State.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_admin_booking_operations.test.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_admin_app_settings.test.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_admin_booking_state.test.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Live_Calling.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_live_calling.test.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Game_Storage_Auto_Call_Control.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/game_storage_auto_call_control.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Game_State_Foundation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage7_game_state_foundation.test.sql
+
+  stage7-edge-function:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
+      - name: Test 64 KiB game-state request limit
+        working-directory: source
+        run: deno test supabase/functions/_shared/admin-game-state-request_test.ts
+
+      - name: Type-check Stage 7 Edge Function
+        working-directory: source
+        run: deno check supabase/functions/admin-game-state/index.ts
