@@ -34,6 +34,7 @@ on:
           - security/validate-admin-auth-error-fields
           - security/validate-assistant-admin-record-responses
           - security/no-store-admin-responses
+          - main
         default: gameplay-regression-tests-20261210
 
 permissions:
