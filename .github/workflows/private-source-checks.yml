@@ -21,6 +21,7 @@ on:
           - stage7-server-game-state-read-api
           - stage7-public-match-read-api
           - stage7-public-match-read-edge-function
+          - admin-management-postgres-types
         default: fix-verification-20261210
 
 permissions:
@@ -32,7 +33,7 @@ concurrency:
 
 jobs:
   frontend:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'admin-management-postgres-types'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -106,7 +107,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'admin-management-postgres-types'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -404,3 +405,29 @@ jobs:
         if: inputs.ref == 'stage7-public-match-read-edge-function'
         working-directory: source
         run: deno check supabase/functions/public-match-state/index.ts
+
+  admin-management-postgres-types:
+    if: inputs.ref == 'admin-management-postgres-types'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
+      - name: Test explicit PostgreSQL parameter types
+        working-directory: source
+        run: deno test --allow-read=supabase/functions/admin-management/index.ts supabase/functions/_shared/admin-management-sql_test.ts
+
+      - name: Type-check admin-management Edge Function
+        working-directory: source
+        run: deno check supabase/functions/admin-management/index.ts
+
