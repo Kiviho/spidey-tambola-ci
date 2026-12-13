@@ -21,6 +21,7 @@ on:
           - stage7-server-game-state-read-api
           - feat/server-game-state-write-client-20261213
           - feat/assistant-server-authorization-20261214
+          - feat/stage8b-transactional-bookings-20261214
           - stage7-public-match-read-api
           - stage7-public-match-read-edge-function
           - fix/admin-management-postgres-parameter-types
@@ -37,7 +38,7 @@ concurrency:
 
 jobs:
   frontend:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'main'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -111,7 +112,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'main'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -410,6 +411,72 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Public_Match_Read_API.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage7_public_match_read_api.test.sql
 
+
+  stage8b-transactional-bookings:
+    if: inputs.ref == 'feat/stage8b-transactional-bookings-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: spidey-test-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: spidey-test-only
+      PGDATABASE: postgres
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare isolated PostgreSQL roles and auth fixtures
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE ROLE auth_gateway_role NOLOGIN;
+          CREATE SCHEMA private_app;
+          GRANT USAGE ON SCHEMA private_app TO auth_gateway_role;
+          CREATE FUNCTION private_app.validate_admin_session_internal(p_session_token text)
+          RETURNS jsonb LANGUAGE sql STABLE AS $auth_stub$
+            SELECT CASE p_session_token
+              WHEN 'main-admin-test-session' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440301', 'role', 'main_admin', 'permissions', NULL)
+              WHEN 'assistant-with-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440302', 'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440402', 'permissions', jsonb_build_object('manageBookings', true))
+              WHEN 'assistant-without-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303', 'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440403', 'permissions', jsonb_build_object('manageBookings', false))
+              ELSE NULL
+            END;
+          $auth_stub$;
+          SQL
+
+      - name: Apply prerequisite migrations and run isolated booking tests
+        working-directory: source
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Game_State_Foundation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8B_Transactional_Bookings.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8b_transactional_bookings.test.sql
 
   stage8a-assistant-capability-authorization:
     if: inputs.ref == 'feat/assistant-server-authorization-20261214'
