@@ -18,6 +18,7 @@ on:
           - stage7-game-state-tests
           - stage7-frontend-data-service-boundary
           - stage7-pure-match-snapshot-validation
+          - stage7-server-game-state-read-api
         default: fix-verification-20261210
 
 permissions:
@@ -29,7 +30,7 @@ concurrency:
 
 jobs:
   frontend:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -103,7 +104,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -263,6 +264,42 @@ jobs:
       - name: Pure snapshot validation tests
         working-directory: source
         run: bun test src/services/matchesStateSnapshot.test.ts
+
+
+  stage7-server-game-state-read-api:
+    if: inputs.ref == 'stage7-server-game-state-read-api'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Production build check
+        working-directory: source
+        run: bun run build
+
+      - name: Server game-state read API tests
+        working-directory: source
+        run: |
+          bun test src/services/matchesStateSnapshot.test.ts
+          bun test src/services/serverGameStateApi.test.ts
 
   stage7-game-state-sql:
     if: inputs.ref == 'stage7-game-state-tests'
