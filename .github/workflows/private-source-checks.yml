@@ -19,6 +19,7 @@ on:
           - stage7-frontend-data-service-boundary
           - stage7-pure-match-snapshot-validation
           - stage7-server-game-state-read-api
+          - stage7-public-match-read-api
         default: fix-verification-20261210
 
 permissions:
@@ -302,7 +303,7 @@ jobs:
           bun test src/services/serverGameStateApi.test.ts
 
   stage7-game-state-sql:
-    if: inputs.ref == 'stage7-game-state-tests'
+    if: inputs.ref == 'stage7-game-state-tests' || inputs.ref == 'stage7-public-match-read-api'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -365,6 +366,8 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Game_State_Foundation.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage7_game_state_foundation.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Public_Match_Read_API.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage7_public_match_read_api.test.sql
 
   stage7-edge-function:
     if: inputs.ref == 'stage7-game-state-tests'
