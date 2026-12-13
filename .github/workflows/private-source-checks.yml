@@ -406,7 +406,7 @@ jobs:
         working-directory: source
         run: deno check supabase/functions/public-match-state/index.ts
 
-  fix/admin-management-postgres-parameter-types:
+  admin_management_postgres_types:
     if: inputs.ref == 'fix/admin-management-postgres-parameter-types'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
