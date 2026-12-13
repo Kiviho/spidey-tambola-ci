@@ -23,6 +23,7 @@ on:
           - stage7-public-match-read-edge-function
           - fix/admin-management-postgres-parameter-types
           - fix/admin-session-logout-race-20261213
+          - main
         default: fix-verification-20261210
 
 permissions:
@@ -34,7 +35,7 @@ concurrency:
 
 jobs:
   frontend:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -108,7 +109,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -433,7 +434,7 @@ jobs:
         run: deno check supabase/functions/admin-management/index.ts
 
   admin-session-logout-race:
-    if: inputs.ref == 'fix/admin-session-logout-race-20261213'
+    if: inputs.ref == 'fix/admin-session-logout-race-20261213' || inputs.ref == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
