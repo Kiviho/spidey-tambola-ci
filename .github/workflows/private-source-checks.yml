@@ -19,6 +19,7 @@ on:
           - stage7-frontend-data-service-boundary
           - stage7-pure-match-snapshot-validation
           - stage7-server-game-state-read-api
+          - feat/server-game-state-write-client-20261213
           - stage7-public-match-read-api
           - stage7-public-match-read-edge-function
           - fix/admin-management-postgres-parameter-types
