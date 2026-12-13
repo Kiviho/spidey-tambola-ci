@@ -22,6 +22,7 @@ on:
           - stage7-public-match-read-api
           - stage7-public-match-read-edge-function
           - fix/admin-management-postgres-parameter-types
+          - fix/admin-session-logout-race-20261213
         default: fix-verification-20261210
 
 permissions:
