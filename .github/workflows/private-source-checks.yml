@@ -20,6 +20,7 @@ on:
           - stage7-pure-match-snapshot-validation
           - stage7-server-game-state-read-api
           - stage7-public-match-read-api
+          - stage7-public-match-read-edge-function
         default: fix-verification-20261210
 
 permissions:
@@ -31,7 +32,7 @@ concurrency:
 
 jobs:
   frontend:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -105,7 +106,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -370,7 +371,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage7_public_match_read_api.test.sql
 
   stage7-edge-function:
-    if: inputs.ref == 'stage7-game-state-tests'
+    if: inputs.ref == 'stage7-game-state-tests' || inputs.ref == 'stage7-public-match-read-edge-function'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -393,3 +394,13 @@ jobs:
       - name: Type-check Stage 7 Edge Function
         working-directory: source
         run: deno check supabase/functions/admin-game-state/index.ts
+
+      - name: Test public match-state request boundary
+        if: inputs.ref == 'stage7-public-match-read-edge-function'
+        working-directory: source
+        run: deno test supabase/functions/_shared/public-match-state_test.ts
+
+      - name: Type-check public match-state Edge Function
+        if: inputs.ref == 'stage7-public-match-read-edge-function'
+        working-directory: source
+        run: deno check supabase/functions/public-match-state/index.ts
