@@ -16,6 +16,7 @@ on:
           - security/validate-assistant-admin-record-responses
           - security/no-store-admin-responses
           - stage7-game-state-tests
+          - stage7-frontend-data-service-boundary
         default: fix-verification-20261210
 
 permissions:
