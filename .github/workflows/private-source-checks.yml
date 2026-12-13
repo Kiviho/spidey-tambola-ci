@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   frontend:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -108,7 +108,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -432,3 +432,38 @@ jobs:
         working-directory: source
         run: deno check supabase/functions/admin-management/index.ts
 
+  admin-session-logout-race:
+    if: inputs.ref == 'fix/admin-session-logout-race-20261213'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Production build check
+        working-directory: source
+        run: bun run build
+
+      - name: Admin session race regression tests
+        working-directory: source
+        run: |
+          bun test src/services/adminAuthOperationGuard.test.ts
+          bun test src/services/adminAuthSessionLifecycle.test.ts
+          bun test src/services/adminAuthSessionCoordinator.test.ts
