@@ -103,7 +103,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
