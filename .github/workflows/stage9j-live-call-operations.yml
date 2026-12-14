@@ -7,7 +7,7 @@ on:
         description: Private app feature branch to verify
         required: true
         type: string
-        default: feat/stage9j-live-call-operations-implementation-20261214
+        default: feat/stage9j-live-call-implementation-20261214
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  direct-admin-booking:
+  live-call-operations:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -191,13 +191,27 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9I_Remove_Confirmed_Booking.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9i_remove_confirmed_booking.test.sql
 
-      - name: Apply Stage 9J live-call migration and run transaction tests\n        working-directory: source\n        run: |\n          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9J_Server_Held_Live_Calls.sql\n          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9j_live_call_operations.test.sql\n\n      - name: Set up Deno
+      - name: Apply Stage 9J live-call migration and run transaction tests
+        working-directory: source
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9J_Server_Held_Live_Calls.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9j_live_call_operations.test.sql
+
+      - name: Set up Deno
         uses: denoland/setup-deno@v2
 
       - name: Run booking gateway request and removal contract tests
         working-directory: source
         run: deno test supabase/functions/_shared/booking-gateway_test.ts
 
-      - name: Run live-call gateway contract tests\n        working-directory: source\n        run: deno test supabase/functions/_shared/live-call-gateway_test.ts\n\n      - name: Type-check live-call gateway Edge Function\n        working-directory: source\n        run: deno check supabase/functions/live-call-gateway/index.ts\n\n      - name: Type-check booking gateway Edge Function
+      - name: Run live-call gateway contract tests
+        working-directory: source
+        run: deno test supabase/functions/_shared/live-call-gateway_test.ts
+
+      - name: Type-check live-call gateway Edge Function
+        working-directory: source
+        run: deno check supabase/functions/live-call-gateway/index.ts
+
+      - name: Type-check booking gateway Edge Function
         working-directory: source
         run: deno check supabase/functions/booking-gateway/index.ts
