@@ -79,6 +79,18 @@ jobs:
                 'display_name', 'Invalid', 'permissions', NULL,
                 'expires_at', now() + interval '1 hour'
               )
+              WHEN 'expired-admin-session' THEN jsonb_build_object(
+                'valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440313',
+                'role', 'main_admin', 'assistant_id', NULL, 'username', 'expired',
+                'display_name', 'Expired', 'permissions', NULL,
+                'expires_at', now() - interval '1 hour'
+              )
+              WHEN 'revoked-admin-session' THEN jsonb_build_object(
+                'valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440314',
+                'role', 'main_admin', 'assistant_id', NULL, 'username', 'revoked',
+                'display_name', 'Revoked', 'permissions', NULL,
+                'expires_at', now() + interval '1 hour'
+              )
               WHEN 'assistant-without-booking-permission' THEN jsonb_build_object(
                 'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303',
                 'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440307',
