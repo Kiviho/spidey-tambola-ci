@@ -22,6 +22,7 @@ on:
           - feat/server-game-state-write-client-20261213
           - feat/assistant-server-authorization-20261214
           - feat/stage8b-transactional-bookings-20261214
+          - feat/stage8c-booking-gateway-20261214
           - stage7-public-match-read-api
           - stage7-public-match-read-edge-function
           - fix/admin-management-postgres-parameter-types
@@ -38,7 +39,7 @@ concurrency:
 
 jobs:
   frontend:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'main'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'feat/stage8c-booking-gateway-20261214' && inputs.ref != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -112,7 +113,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'main'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'feat/stage8c-booking-gateway-20261214' && inputs.ref != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -639,3 +640,29 @@ jobs:
           bun test src/services/adminAuthOperationGuard.test.ts
           bun test src/services/adminAuthSessionLifecycle.test.ts
           bun test src/services/adminAuthSessionCoordinator.test.ts
+
+
+  stage8c-booking-gateway:
+    if: inputs.ref == 'feat/stage8c-booking-gateway-20261214'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
+      - name: Run Stage 8C booking gateway contract tests
+        working-directory: source
+        run: deno test supabase/functions/_shared/booking-gateway_test.ts
+
+      - name: Type-check Stage 8C booking gateway
+        working-directory: source
+        run: deno check supabase/functions/booking-gateway/index.ts
