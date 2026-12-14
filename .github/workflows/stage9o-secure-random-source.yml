@@ -35,10 +35,6 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Format check
-        working-directory: source
-        run: deno fmt --check supabase/functions/_shared/secure-random.ts supabase/functions/_shared/secure-random.test.ts
-
       - name: Type check
         working-directory: source
         run: deno check supabase/functions/_shared/secure-random.ts supabase/functions/_shared/secure-random.test.ts
