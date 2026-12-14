@@ -79,6 +79,14 @@ jobs:
                 'valid',true,'session_id','550e8400-e29b-41d4-a716-446655000301',
                 'role','main_admin','assistant_id',NULL,'username','main_admin',
                 'display_name','Main Admin','permissions',NULL,'expires_at',now()+interval '1 hour')
+              WHEN 'assistant-without-live-calling' THEN jsonb_build_object(
+                'valid',true,'session_id','550e8400-e29b-41d4-a716-446655000302',
+                'role','assistant_admin','assistant_id','550e8400-e29b-41d4-a716-446655000312',
+                'username','read_only','display_name','Read Only',
+                'permissions',jsonb_build_object('manageMatches',false,'manageTicketQuantities',false,
+                'manageBookings',false,'manageLiveCalling',false,'manageAnnouncements',false,
+                'toggleBookingOpenClosed',false,'manageWinnerClaims',false,'manageWhatsappSettings',false),
+                'expires_at',now()+interval '1 hour')
               ELSE jsonb_build_object('valid',false,'role','unknown')
             END;
           $auth_stub$;
