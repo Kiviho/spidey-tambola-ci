@@ -103,6 +103,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9N_B_Create_Upcoming_Match_Command.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9n_b_create_upcoming_match.test.sql
+          TEST_DB_CONNINFO="host=${PGHOST} port=${PGPORT} dbname=${PGDATABASE} user=${PGUSER} password=${PGPASSWORD}"
+          psql -v ON_ERROR_STOP=1 -v test_db_conninfo="$TEST_DB_CONNINFO" -f supabase/tests/stage9n_b_concurrent_create_upcoming_match.test.sql
 
       - name: Set up Deno
         uses: denoland/setup-deno@v2
