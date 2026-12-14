@@ -68,7 +68,7 @@ jobs:
             SELECT CASE p_session_token
               WHEN 'invalid-main-admin-session' THEN jsonb_build_object('valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440304', 'role', 'main_admin', 'username', 'invalid_main_admin', 'permissions', NULL)
               WHEN 'main-admin-test-session' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440301', 'role', 'main_admin', 'username', 'main_admin', 'permissions', NULL)
-              WHEN 'assistant-without-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303', 'role', 'assistant_admin', 'username', 'read_only_assistant', 'permissions', jsonb_build_object('manageBookings', false))
+              WHEN 'assistant-without-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303', 'role', 'assistant_admin', 'username', 'read_only_assistant', 'permissions', jsonb_build_object('manageBookings', false, 'manageMatches', false, 'manageTicketQuantities', false, 'manageLiveCalling', false, 'manageWinnerClaims', false, 'toggleBookingOpenClosed', false, 'manageAnnouncements', false, 'manageWhatsappSettings', false))
               ELSE NULL
             END;
           $auth_stub$;
