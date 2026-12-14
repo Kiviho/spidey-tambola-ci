@@ -7,7 +7,7 @@ on:
         description: Private app feature branch to verify
         required: true
         type: string
-        default: feat/stage9g-booking-resolution-audit-20261214
+        default: feat/stage9g-booking-audit-implementation-20261214
 
 permissions:
   contents: read
