@@ -1,0 +1,60 @@
+name: Stage 9C Assistant Admin Read Client
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch to verify
+        required: true
+        type: string
+        default: feat/stage9c-assistant-read-client-20261214
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage9c-assistant-read-client
+  cancel-in-progress: true
+
+jobs:
+  assistant-read-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Assistant Admin read client contract tests
+        working-directory: source
+        run: bun test src/services/assistantGameStateApi.test.ts
+
+      - name: Production build
+        working-directory: source
+        run: bun run build
+
+      - name: Verify adapter remains isolated
+        working-directory: source
+        shell: bash
+        run: |
+          if grep -n "assistantGameStateApi" src/App.tsx src/services/asyncDataService.ts; then
+            echo "Stage 9C read adapter was unexpectedly wired into active application state."
+            exit 1
+          fi
+          echo "Read adapter remains isolated; localStorage remains active."
