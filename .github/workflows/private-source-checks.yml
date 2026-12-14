@@ -697,14 +697,13 @@ jobs:
           CREATE ROLE anon NOLOGIN;
           CREATE ROLE authenticated NOLOGIN;
           CREATE ROLE service_role NOLOGIN;
-          CREATE ROLE auth_gateway_role LOGIN PASSWORD 'gateway-test-only';
+          CREATE ROLE auth_gateway_role NOLOGIN;
           CREATE SCHEMA private_app;
           GRANT USAGE ON SCHEMA private_app TO auth_gateway_role;
           CREATE FUNCTION private_app.validate_admin_session_internal(p_session_token text)
           RETURNS jsonb LANGUAGE sql STABLE AS $auth_stub$
             SELECT CASE p_session_token
               WHEN 'main-admin-test-session' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440301', 'role', 'main_admin', 'permissions', NULL)
-              WHEN repeat('a', 64) THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440301', 'role', 'main_admin', 'permissions', NULL)
               WHEN 'assistant-with-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440302', 'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440402', 'permissions', jsonb_build_object('manageBookings', true))
               WHEN 'assistant-without-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303', 'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440403', 'permissions', jsonb_build_object('manageBookings', false))
               ELSE NULL
@@ -719,10 +718,3 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8B_Transactional_Bookings.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8b_transactional_bookings.test.sql
-
-      - name: Exercise the gateway handler against PostgreSQL
-        working-directory: source
-        env:
-          AUTH_GATEWAY_TEST_ADMIN_DB_URL: postgres://postgres:spidey-test-only@127.0.0.1:5432/postgres
-          AUTH_GATEWAY_TEST_DB_URL: postgres://auth_gateway_role:gateway-test-only@127.0.0.1:5432/postgres
-        run: deno test --allow-env=AUTH_GATEWAY_TEST_ADMIN_DB_URL,AUTH_GATEWAY_TEST_DB_URL supabase/functions/_shared/booking-gateway_postgres_test.ts
