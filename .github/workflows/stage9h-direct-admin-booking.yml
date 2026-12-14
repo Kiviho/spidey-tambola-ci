@@ -1,0 +1,153 @@
+name: Spidey Tambola Stage 9H Direct Admin Booking
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Private app feature branch to verify
+        required: true
+        type: string
+        default: feat/stage9h-direct-booking-implementation-20261214
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spidey-tambola-stage9h-direct-admin-booking
+  cancel-in-progress: true
+
+jobs:
+  direct-admin-booking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: spidey-test-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: spidey-test-only
+      PGDATABASE: postgres
+    steps:
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare isolated PostgreSQL roles and session fixtures
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE ROLE auth_gateway_role NOLOGIN;
+          CREATE SCHEMA private_app;
+          GRANT USAGE ON SCHEMA private_app TO auth_gateway_role;
+
+          CREATE FUNCTION private_app.validate_admin_session_internal(p_session_token text)
+          RETURNS jsonb LANGUAGE sql STABLE AS $auth_stub$
+            SELECT CASE p_session_token
+              WHEN 'main-admin-test-session' THEN jsonb_build_object(
+                'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440301',
+                'role', 'main_admin', 'assistant_id', NULL, 'username', 'main_admin',
+                'display_name', 'Main Admin', 'permissions', NULL,
+                'expires_at', now() + interval '1 hour'
+              )
+              WHEN 'invalid-main-admin-session' THEN jsonb_build_object(
+                'valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440304',
+                'role', 'main_admin', 'assistant_id', NULL, 'username', 'invalid',
+                'display_name', 'Invalid', 'permissions', NULL,
+                'expires_at', now() + interval '1 hour'
+              )
+              WHEN 'expired-admin-session' THEN jsonb_build_object(
+                'valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440313',
+                'role', 'main_admin', 'assistant_id', NULL, 'username', 'expired',
+                'display_name', 'Expired', 'permissions', NULL,
+                'expires_at', now() - interval '1 hour'
+              )
+              WHEN 'revoked-admin-session' THEN jsonb_build_object(
+                'valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440314',
+                'role', 'main_admin', 'assistant_id', NULL, 'username', 'revoked',
+                'display_name', 'Revoked', 'permissions', NULL,
+                'expires_at', now() + interval '1 hour'
+              )
+              WHEN 'assistant-without-booking-permission' THEN jsonb_build_object(
+                'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303',
+                'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440307',
+                'username', 'read_only_assistant', 'display_name', 'Read Only Assistant',
+                'permissions', jsonb_build_object(
+                  'manageBookings', false, 'manageMatches', false,
+                  'manageTicketQuantities', false, 'manageLiveCalling', false,
+                  'manageWinnerClaims', false, 'toggleBookingOpenClosed', false,
+                  'manageAnnouncements', false, 'manageWhatsappSettings', false
+                ), 'expires_at', now() + interval '1 hour'
+              )
+              WHEN 'assistant-with-booking-permission' THEN jsonb_build_object(
+                'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440302',
+                'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440308',
+                'username', 'booking_assistant', 'display_name', 'Booking Assistant',
+                'permissions', jsonb_build_object(
+                  'manageBookings', true, 'manageMatches', false,
+                  'manageTicketQuantities', false, 'manageLiveCalling', false,
+                  'manageWinnerClaims', false, 'toggleBookingOpenClosed', false,
+                  'manageAnnouncements', false, 'manageWhatsappSettings', false
+                ), 'expires_at', now() + interval '1 hour'
+              )
+              ELSE NULL
+            END;
+          $auth_stub$;
+          SQL
+
+      - name: Apply Stage 7, 8A, 8B, 9E, 9F and 9G migrations and regression tests
+        working-directory: source
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Game_State_Foundation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage7_game_state_foundation.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8a_admin_capability_authorization.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8B_Transactional_Bookings.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8b_transactional_bookings.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9E_Main_Admin_Gateway_Hardening.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9e_main_admin_gateway_hardening.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9F_Append_Only_Audit_Log.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9F_Match_Title_Command.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9f_match_title_command.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9G_Booking_Resolution_Audit.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9g_booking_resolution_audit.test.sql
+
+      - name: Apply Stage 9H direct booking migration and run transaction tests
+        working-directory: source
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9H_Direct_Admin_Booking.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9h_direct_admin_booking.test.sql
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
+      - name: Run booking gateway request contract tests
+        working-directory: source
+        run: deno test supabase/functions/_shared/booking-gateway_test.ts
+
+      - name: Type-check booking gateway Edge Function
+        working-directory: source
+        run: deno check supabase/functions/booking-gateway/index.ts
