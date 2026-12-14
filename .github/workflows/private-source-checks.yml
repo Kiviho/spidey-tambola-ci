@@ -23,6 +23,7 @@ on:
           - feat/assistant-server-authorization-20261214
           - feat/stage8b-transactional-bookings-20261214
           - feat/stage8c-booking-gateway-20261214
+          - feat/stage8c-turnstile-verifier-tests-20261214
           - stage7-public-match-read-api
           - stage7-public-match-read-edge-function
           - fix/admin-management-postgres-parameter-types
@@ -643,7 +644,7 @@ jobs:
 
 
   stage8c-booking-gateway:
-    if: inputs.ref == 'feat/stage8c-booking-gateway-20261214'
+    if: inputs.ref == 'feat/stage8c-booking-gateway-20261214' || inputs.ref == 'feat/stage8c-turnstile-verifier-tests-20261214'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -677,6 +678,10 @@ jobs:
 
       - name: Set up Deno
         uses: denoland/setup-deno@v2
+
+      - name: Run Stage 8C Turnstile verifier unit tests
+        working-directory: source
+        run: deno test supabase/functions/_shared/turnstile-verifier_test.ts
 
       - name: Run Stage 8C booking gateway contract tests
         working-directory: source
