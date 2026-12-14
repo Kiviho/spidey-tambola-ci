@@ -1,0 +1,26 @@
+name: Stage 9Q-D1 Transactional Winner Completion
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch
+        required: true
+        type: string
+        default: feat/stage9q-d-transactional-winner-completion-20261215
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout app source
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+      - name: Report source revision
+        working-directory: source
+        run: echo "App commit $(git rev-parse HEAD)"
