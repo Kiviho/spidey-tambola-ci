@@ -24,6 +24,7 @@ on:
           - feat/stage8b-transactional-bookings-20261214
           - feat/stage8c-booking-gateway-20261214
           - feat/stage8c-turnstile-verifier-tests-20261214
+          - feat/stage8d-admin-booking-queue-20261214
           - stage7-public-match-read-api
           - stage7-public-match-read-edge-function
           - fix/admin-management-postgres-parameter-types
@@ -40,7 +41,7 @@ concurrency:
 
 jobs:
   frontend:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'feat/stage8c-booking-gateway-20261214' && inputs.ref != 'feat/stage8c-turnstile-verifier-tests-20261214' && inputs.ref != 'main'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'feat/stage8c-booking-gateway-20261214' && inputs.ref != 'feat/stage8c-turnstile-verifier-tests-20261214' && inputs.ref != 'feat/stage8d-admin-booking-queue-20261214' && inputs.ref != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -114,7 +115,7 @@ jobs:
           deno check supabase/functions/admin-shared-storage-status/index.ts
 
   game-storage-sql:
-    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'feat/stage8c-booking-gateway-20261214' && inputs.ref != 'feat/stage8c-turnstile-verifier-tests-20261214' && inputs.ref != 'main'
+    if: inputs.ref != 'stage7-game-state-tests' && inputs.ref != 'stage7-frontend-data-service-boundary' && inputs.ref != 'stage7-pure-match-snapshot-validation' && inputs.ref != 'stage7-server-game-state-read-api' && inputs.ref != 'feat/server-game-state-write-client-20261213' && inputs.ref != 'stage7-public-match-read-api' && inputs.ref != 'stage7-public-match-read-edge-function' && inputs.ref != 'fix/admin-management-postgres-parameter-types' && inputs.ref != 'fix/admin-session-logout-race-20261213' && inputs.ref != 'feat/assistant-server-authorization-20261214' && inputs.ref != 'feat/stage8b-transactional-bookings-20261214' && inputs.ref != 'feat/stage8c-booking-gateway-20261214' && inputs.ref != 'feat/stage8c-turnstile-verifier-tests-20261214' && inputs.ref != 'feat/stage8d-admin-booking-queue-20261214' && inputs.ref != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -479,6 +480,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8B_Transactional_Bookings.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8b_transactional_bookings.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8D_Admin_Booking_Queue.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8d_admin_booking_queue.test.sql
 
   stage8a-assistant-capability-authorization:
     if: inputs.ref == 'feat/assistant-server-authorization-20261214'
@@ -644,7 +647,7 @@ jobs:
 
 
   stage8c-booking-gateway:
-    if: inputs.ref == 'feat/stage8c-booking-gateway-20261214' || inputs.ref == 'feat/stage8c-turnstile-verifier-tests-20261214'
+    if: inputs.ref == 'feat/stage8c-booking-gateway-20261214' || inputs.ref == 'feat/stage8c-turnstile-verifier-tests-20261214' || inputs.ref == 'feat/stage8d-admin-booking-queue-20261214'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
