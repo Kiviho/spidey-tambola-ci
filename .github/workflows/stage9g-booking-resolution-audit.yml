@@ -7,17 +7,17 @@ on:
         description: Private app feature branch to verify
         required: true
         type: string
-        default: feat/stage9g-booking-audit-implementation-20261214
+        default: feat/stage9g-booking-resolution-audit-20261214
 
 permissions:
   contents: read
 
 concurrency:
-  group: spidey-tambola-stage9g-booking-audit
+  group: spidey-tambola-stage9g-booking-resolution-audit
   cancel-in-progress: true
 
 jobs:
-  booking-resolution-audit:
+  match-title-command:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     services:
@@ -73,6 +73,12 @@ jobs:
                 'display_name', 'Main Admin', 'permissions', NULL,
                 'expires_at', now() + interval '1 hour'
               )
+              WHEN 'invalid-main-admin-session' THEN jsonb_build_object(
+                'valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440304',
+                'role', 'main_admin', 'assistant_id', NULL, 'username', 'invalid',
+                'display_name', 'Invalid', 'permissions', NULL,
+                'expires_at', now() + interval '1 hour'
+              )
               WHEN 'assistant-without-booking-permission' THEN jsonb_build_object(
                 'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303',
                 'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440307',
@@ -95,12 +101,45 @@ jobs:
                   'manageAnnouncements', false, 'manageWhatsappSettings', false
                 ), 'expires_at', now() + interval '1 hour'
               )
+              WHEN 'assistant-with-manage-matches' THEN jsonb_build_object(
+                'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440305',
+                'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440306',
+                'username', 'match_assistant', 'display_name', 'Match Assistant',
+                'permissions', jsonb_build_object(
+                  'manageBookings', false, 'manageMatches', true,
+                  'manageTicketQuantities', false, 'manageLiveCalling', false,
+                  'manageWinnerClaims', false, 'toggleBookingOpenClosed', false,
+                  'manageAnnouncements', false, 'manageWhatsappSettings', false
+                ), 'expires_at', now() + interval '1 hour'
+              )
+              WHEN 'assistant-announcements-only' THEN jsonb_build_object(
+                'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440309',
+                'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440310',
+                'username', 'announcement_assistant', 'display_name', 'Announcement Assistant',
+                'permissions', jsonb_build_object(
+                  'manageBookings', false, 'manageMatches', false,
+                  'manageTicketQuantities', false, 'manageLiveCalling', false,
+                  'manageWinnerClaims', false, 'toggleBookingOpenClosed', false,
+                  'manageAnnouncements', true, 'manageWhatsappSettings', false
+                ), 'expires_at', now() + interval '1 hour'
+              )
+              WHEN 'assistant-whatsapp-only' THEN jsonb_build_object(
+                'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440311',
+                'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440312',
+                'username', 'whatsapp_assistant', 'display_name', 'WhatsApp Assistant',
+                'permissions', jsonb_build_object(
+                  'manageBookings', false, 'manageMatches', false,
+                  'manageTicketQuantities', false, 'manageLiveCalling', false,
+                  'manageWinnerClaims', false, 'toggleBookingOpenClosed', false,
+                  'manageAnnouncements', false, 'manageWhatsappSettings', true
+                ), 'expires_at', now() + interval '1 hour'
+              )
               ELSE NULL
             END;
           $auth_stub$;
           SQL
 
-      - name: Apply prerequisite migrations and existing regression tests
+      - name: Apply Stage 7, 8A, 8B, 9E and 9F migrations
         working-directory: source
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Game_State_Foundation.sql
@@ -113,7 +152,23 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9e_main_admin_gateway_hardening.test.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9F_Append_Only_Audit_Log.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9F_Match_Title_Command.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9f_match_title_command.test.sql
+
+      - name: Run Stage 9F command and atomic audit SQL tests
+        working-directory: source
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9f_match_title_command.test.sql
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
+      - name: Run gateway role and match title request contract tests
+        working-directory: source
+        run: |
+          deno test supabase/functions/_shared/auth-gateway-role_test.ts
+          deno test supabase/functions/_shared/match-title-gateway_test.ts
+
+      - name: Type-check match title Edge Function
+        working-directory: source
+        run: deno check supabase/functions/admin-match-operations/index.ts
 
       - name: Apply Stage 9G booking audit migration
         working-directory: source
