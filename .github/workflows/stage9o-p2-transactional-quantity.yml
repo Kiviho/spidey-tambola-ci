@@ -1,0 +1,171 @@
+name: Spidey Tambola Stage 9O-P2 Transactional Quantity Command
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Private app feature branch to verify
+        required: true
+        type: string
+        default: feat/stage9o-p2-transactional-quantity-20261215
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spidey-tambola-stage9o-p2-quantity
+  cancel-in-progress: true
+
+jobs:
+  transactional-quantity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: spidey-test-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: spidey-test-only
+      PGDATABASE: postgres
+    steps:
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Report exact app commit
+        working-directory: source
+        run: |
+          echo "Requested app ref: ${{ inputs.ref }}"
+          echo "Checked-out app commit: $(git rev-parse HEAD)"
+          git status --short
+
+      - name: Set up PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare isolated PostgreSQL roles and admin-session fixtures
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE ROLE auth_gateway_role NOLOGIN;
+          CREATE SCHEMA private_app;
+          GRANT USAGE ON SCHEMA private_app TO auth_gateway_role;
+
+          CREATE FUNCTION private_app.validate_admin_session_internal(p_session_token text)
+          RETURNS jsonb LANGUAGE sql STABLE AS $auth_stub$
+            SELECT CASE p_session_token
+              WHEN 'main-admin-test-session' THEN jsonb_build_object(
+                'valid',true,'session_id','550e8400-e29b-41d4-a716-446655440301',
+                'role','main_admin','assistant_id',NULL,'username','main_admin',
+                'display_name','Main Admin','permissions',NULL,
+                'expires_at',now()+interval '1 hour'
+              )
+              WHEN 'assistant-without-quantity-permission' THEN jsonb_build_object(
+                'valid',true,'session_id','550e8400-e29b-41d4-a716-446655440302',
+                'role','assistant_admin','assistant_id','550e8400-e29b-41d4-a716-446655440312',
+                'username','read_only_assistant','display_name','Read Only Assistant',
+                'permissions',jsonb_build_object(
+                  'manageMatches',false,'manageTicketQuantities',false,
+                  'manageBookings',false,'manageLiveCalling',false,
+                  'manageAnnouncements',false,'toggleBookingOpenClosed',false,
+                  'manageWinnerClaims',false,'manageWhatsappSettings',false
+                ),'expires_at',now()+interval '1 hour'
+              )
+              WHEN 'assistant-with-quantity-permission' THEN jsonb_build_object(
+                'valid',true,'session_id','550e8400-e29b-41d4-a716-446655440303',
+                'role','assistant_admin','assistant_id','550e8400-e29b-41d4-a716-446655440313',
+                'username','quantity_assistant','display_name','Quantity Assistant',
+                'permissions',jsonb_build_object(
+                  'manageMatches',false,'manageTicketQuantities',true,
+                  'manageBookings',false,'manageLiveCalling',false,
+                  'manageAnnouncements',false,'toggleBookingOpenClosed',false,
+                  'manageWinnerClaims',false,'manageWhatsappSettings',false
+                ),'expires_at',now()+interval '1 hour'
+              )
+              ELSE jsonb_build_object('valid',false,'role','unknown')
+            END;
+          $auth_stub$;
+          SQL
+
+      - name: Apply required isolated migrations and run PostgreSQL transaction tests
+        working-directory: source
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Game_State_Foundation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8B_Transactional_Bookings.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9O_P_Transactional_Quantity_Command.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9o_p2_transactional_quantity_command.test.sql
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+          cache: false
+
+      - name: Type-check quantity generator, adapter, and Edge Function
+        working-directory: source
+        run: |
+          deno check \
+            supabase/functions/_shared/secure-random.ts \
+            supabase/functions/_shared/coordinated-winner-evaluator.ts \
+            supabase/functions/_shared/winner-allocation.ts \
+            supabase/functions/_shared/ticket-layout.ts \
+            supabase/functions/_shared/coordinated-ticket-layout.ts \
+            supabase/functions/_shared/coordinated-pacing.ts \
+            supabase/functions/_shared/coordinated-match-selection.ts \
+            supabase/functions/_shared/coordinated-trigger-layout.ts \
+            supabase/functions/_shared/coordinated-pacing-targets.ts \
+            supabase/functions/_shared/coordinated-sequence-builder.ts \
+            supabase/functions/_shared/coordinated-final-plan-validator.ts \
+            supabase/functions/_shared/coordinated-generator.ts \
+            supabase/functions/_shared/server-match-factory.ts \
+            supabase/functions/_shared/server-match-quantity.ts \
+            supabase/functions/_shared/ticket-quantity-gateway.ts \
+            supabase/functions/ticket-quantity-gateway/index.ts
+
+      - name: Run coordinated generator, quantity adapter, and gateway tests
+        working-directory: source
+        run: |
+          deno test \
+            supabase/functions/_shared/coordinated-winner-evaluator.test.ts \
+            supabase/functions/_shared/winner-allocation.test.ts \
+            supabase/functions/_shared/ticket-layout.test.ts \
+            supabase/functions/_shared/coordinated-ticket-layout.test.ts \
+            supabase/functions/_shared/coordinated-pacing.test.ts \
+            supabase/functions/_shared/coordinated-match-selection.test.ts \
+            supabase/functions/_shared/coordinated-trigger-layout.test.ts \
+            supabase/functions/_shared/coordinated-pacing-targets.test.ts \
+            supabase/functions/_shared/coordinated-sequence-builder.test.ts \
+            supabase/functions/_shared/coordinated-final-plan-validator.test.ts \
+            supabase/functions/_shared/coordinated-generator.test.ts \
+            supabase/functions/_shared/coordinated-generator-stress.test.ts \
+            supabase/functions/_shared/coordinated-generator-auto-selection.test.ts \
+            supabase/functions/_shared/coordinated-generator-multiseed.test.ts \
+            supabase/functions/_shared/server-match-factory.test.ts \
+            supabase/functions/_shared/server-match-quantity.test.ts \
+            supabase/functions/_shared/ticket-quantity-gateway_test.ts
+
+      - name: Confirm isolated test scope
+        run: |
+          echo "PostgreSQL was an ephemeral GitHub Actions service."
+          echo "No live Supabase project or application deployment was accessed."
