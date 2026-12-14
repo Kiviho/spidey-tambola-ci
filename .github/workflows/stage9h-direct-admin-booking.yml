@@ -113,6 +113,28 @@ jobs:
                   'manageAnnouncements', false, 'manageWhatsappSettings', false
                 ), 'expires_at', now() + interval '1 hour'
               )
+              WHEN 'assistant-announcements-only' THEN jsonb_build_object(
+                'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440315',
+                'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440316',
+                'username', 'announcements_assistant', 'display_name', 'Announcements Assistant',
+                'permissions', jsonb_build_object(
+                  'manageBookings', false, 'manageMatches', false,
+                  'manageTicketQuantities', false, 'manageLiveCalling', false,
+                  'manageWinnerClaims', false, 'toggleBookingOpenClosed', false,
+                  'manageAnnouncements', true, 'manageWhatsappSettings', false
+                ), 'expires_at', now() + interval '1 hour'
+              )
+              WHEN 'assistant-whatsapp-only' THEN jsonb_build_object(
+                'valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440317',
+                'role', 'assistant_admin', 'assistant_id', '550e8400-e29b-41d4-a716-446655440318',
+                'username', 'whatsapp_assistant', 'display_name', 'WhatsApp Assistant',
+                'permissions', jsonb_build_object(
+                  'manageBookings', false, 'manageMatches', false,
+                  'manageTicketQuantities', false, 'manageLiveCalling', false,
+                  'manageWinnerClaims', false, 'toggleBookingOpenClosed', false,
+                  'manageAnnouncements', false, 'manageWhatsappSettings', true
+                ), 'expires_at', now() + interval '1 hour'
+              )
               ELSE NULL
             END;
           $auth_stub$;
