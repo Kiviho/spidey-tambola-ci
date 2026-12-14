@@ -1,0 +1,95 @@
+name: Spidey Tambola Stage 9B Assistant Read Checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Private source branch to verify
+        required: true
+        type: string
+        default: feat/stage9b-assistant-operational-read-20261214
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spidey-tambola-stage9b-assistant-read
+  cancel-in-progress: true
+
+jobs:
+  assistant-operational-read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: spidey-test-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: spidey-test-only
+      PGDATABASE: postgres
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare isolated PostgreSQL roles and session fixtures
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE ROLE auth_gateway_role NOLOGIN;
+          CREATE SCHEMA private_app;
+          GRANT USAGE ON SCHEMA private_app TO auth_gateway_role;
+          CREATE FUNCTION private_app.validate_admin_session_internal(p_session_token text)
+          RETURNS jsonb LANGUAGE sql STABLE AS $auth_stub$
+            SELECT CASE p_session_token
+              WHEN 'invalid-main-admin-session' THEN jsonb_build_object('valid', false, 'session_id', '550e8400-e29b-41d4-a716-446655440304', 'role', 'main_admin', 'username', 'invalid_main_admin', 'permissions', NULL)
+              WHEN 'main-admin-test-session' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440301', 'role', 'main_admin', 'username', 'main_admin', 'permissions', NULL)
+              WHEN 'assistant-without-booking-permission' THEN jsonb_build_object('valid', true, 'session_id', '550e8400-e29b-41d4-a716-446655440303', 'role', 'assistant_admin', 'username', 'read_only_assistant', 'permissions', jsonb_build_object('manageBookings', false))
+              ELSE NULL
+            END;
+          $auth_stub$;
+          SQL
+
+      - name: Apply prerequisites and run rollback-only SQL tests
+        working-directory: source
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Game_State_Foundation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Public_Match_Read_API.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9B_Assistant_Admin_Read_API.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage7_public_match_read_api.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9b_assistant_admin_read_api.test.sql
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
+      - name: Run Assistant Admin read request contract tests
+        working-directory: source
+        run: deno test supabase/functions/_shared/assistant-game-state_test.ts
+
+      - name: Type-check Assistant Admin read Edge Function
+        working-directory: source
+        run: deno check supabase/functions/assistant-game-state/index.ts
