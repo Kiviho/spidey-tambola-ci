@@ -1,0 +1,51 @@
+name: Stage 9O-K Coordinated Generator Stress and Parity
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch to verify
+        required: true
+        type: string
+        default: feat/stage9o-k-generator-stress-parity-20261215
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage9o-k-coordinated-generator
+  cancel-in-progress: true
+
+jobs:
+  coordinated-generator-stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Report checked-out app source revision
+        working-directory: source
+        run: |
+          echo "Requested app ref: ${{ inputs.ref }}"
+          echo "Checked-out app commit: $(git rev-parse HEAD)"
+          git status --short
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type check coordinated generator foundations and stress tests
+        working-directory: source
+        run: deno check supabase/functions/_shared/secure-random.ts supabase/functions/_shared/coordinated-winner-evaluator.ts supabase/functions/_shared/coordinated-winner-evaluator.test.ts supabase/functions/_shared/winner-allocation.ts supabase/functions/_shared/winner-allocation.test.ts supabase/functions/_shared/ticket-layout.ts supabase/functions/_shared/coordinated-ticket-layout.ts supabase/functions/_shared/coordinated-ticket-layout.test.ts supabase/functions/_shared/coordinated-pacing.ts supabase/functions/_shared/coordinated-pacing.test.ts supabase/functions/_shared/coordinated-match-selection.ts supabase/functions/_shared/coordinated-match-selection.test.ts supabase/functions/_shared/coordinated-trigger-layout.ts supabase/functions/_shared/coordinated-trigger-layout.test.ts supabase/functions/_shared/coordinated-pacing-targets.ts supabase/functions/_shared/coordinated-pacing-targets.test.ts supabase/functions/_shared/coordinated-sequence-builder.ts supabase/functions/_shared/coordinated-sequence-builder.test.ts supabase/functions/_shared/coordinated-final-plan-validator.ts supabase/functions/_shared/coordinated-final-plan-validator.test.ts supabase/functions/_shared/coordinated-generator.ts supabase/functions/_shared/coordinated-generator.test.ts supabase/functions/_shared/coordinated-generator-stress.test.ts
+
+      - name: Run coordinated generator foundation and stress matrix
+        working-directory: source
+        run: deno test --no-check supabase/functions/_shared/coordinated-winner-evaluator.test.ts supabase/functions/_shared/winner-allocation.test.ts supabase/functions/_shared/ticket-layout.test.ts supabase/functions/_shared/coordinated-ticket-layout.test.ts supabase/functions/_shared/coordinated-pacing.test.ts supabase/functions/_shared/coordinated-match-selection.test.ts supabase/functions/_shared/coordinated-trigger-layout.test.ts supabase/functions/_shared/coordinated-pacing-targets.test.ts supabase/functions/_shared/coordinated-sequence-builder.test.ts supabase/functions/_shared/coordinated-final-plan-validator.test.ts supabase/functions/_shared/coordinated-generator.test.ts supabase/functions/_shared/coordinated-generator-stress.test.ts
