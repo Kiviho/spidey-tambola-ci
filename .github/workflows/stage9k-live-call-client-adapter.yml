@@ -1,0 +1,66 @@
+name: Stage 9K Live-Call Client Adapter
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch to verify
+        required: true
+        type: string
+        default: feat/stage9k-live-call-client-adapter-20261214
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage9k-live-call-client-adapter
+  cancel-in-progress: true
+
+jobs:
+  live-call-client-adapter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Stage 9K live-call adapter contract tests
+        working-directory: source
+        run: bun test src/services/liveCallApi.test.ts
+
+      - name: Existing admin read adapter regression tests
+        working-directory: source
+        run: |
+          bun test src/services/mainAdminGameStateApi.test.ts
+          bun test src/services/assistantGameStateApi.test.ts
+
+      - name: Production build
+        working-directory: source
+        run: bun run build
+
+      - name: Verify live-call adapter remains isolated
+        working-directory: source
+        shell: bash
+        run: |
+          if grep -nE "liveCallApi" src/App.tsx src/services/asyncDataService.ts; then
+            echo "The Stage 9K adapter was unexpectedly wired into active application state."
+            exit 1
+          fi
+          echo "Stage 9K adapter remains isolated; localStorage remains active."
