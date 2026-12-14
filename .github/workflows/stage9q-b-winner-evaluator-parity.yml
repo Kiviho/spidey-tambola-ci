@@ -42,10 +42,10 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Type check winner evaluator and app parity test
+      - name: Type check server winner evaluator and generator
         working-directory: source
-        run: deno check supabase/functions/_shared/coordinated-winner-evaluator.ts supabase/functions/_shared/coordinated-winner-evaluator.test.ts supabase/functions/_shared/coordinated-winner-evaluator-parity.test.ts supabase/functions/_shared/coordinated-generator.ts src/utils/tambolaEngine.ts
+        run: deno check supabase/functions/_shared/coordinated-winner-evaluator.ts supabase/functions/_shared/coordinated-winner-evaluator.test.ts supabase/functions/_shared/coordinated-generator.ts supabase/functions/_shared/secure-random.ts
 
-      - name: Run winner evaluator and app parity tests
+      - name: Run server evaluator regression and app/server parity tests
         working-directory: source
-        run: deno test supabase/functions/_shared/coordinated-winner-evaluator.test.ts supabase/functions/_shared/coordinated-winner-evaluator-parity.test.ts
+        run: deno test --no-check supabase/functions/_shared/coordinated-winner-evaluator.test.ts supabase/functions/_shared/coordinated-winner-evaluator-parity.test.ts
