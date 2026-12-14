@@ -1,0 +1,51 @@
+name: Stage 9Q-B Winner Evaluator Parity
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch to verify
+        required: true
+        type: string
+        default: test/stage9q-b-winner-evaluator-parity-20261215
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage9q-b-winner-evaluator-parity
+  cancel-in-progress: true
+
+jobs:
+  winner-evaluator-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Report checked-out app source revision
+        working-directory: source
+        run: |
+          echo "Requested app ref: ${{ inputs.ref }}"
+          echo "Checked-out app commit: $(git rev-parse HEAD)"
+          git status --short
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type check winner evaluator and app parity test
+        working-directory: source
+        run: deno check supabase/functions/_shared/coordinated-winner-evaluator.ts supabase/functions/_shared/coordinated-winner-evaluator.test.ts supabase/functions/_shared/coordinated-winner-evaluator-parity.test.ts supabase/functions/_shared/coordinated-generator.ts src/utils/tambolaEngine.ts
+
+      - name: Run winner evaluator and app parity tests
+        working-directory: source
+        run: deno test supabase/functions/_shared/coordinated-winner-evaluator.test.ts supabase/functions/_shared/coordinated-winner-evaluator-parity.test.ts
