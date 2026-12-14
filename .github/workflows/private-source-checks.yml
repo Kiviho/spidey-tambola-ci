@@ -725,4 +725,4 @@ jobs:
         env:
           AUTH_GATEWAY_TEST_ADMIN_DB_URL: postgres://postgres:spidey-test-only@127.0.0.1:5432/postgres
           AUTH_GATEWAY_TEST_DB_URL: postgres://auth_gateway_role:gateway-test-only@127.0.0.1:5432/postgres
-        run: deno test --allow-env=AUTH_GATEWAY_TEST_ADMIN_DB_URL,AUTH_GATEWAY_TEST_DB_URL supabase/functions/_shared/booking-gateway_postgres_test.ts
+        run: deno test --allow-env=AUTH_GATEWAY_TEST_ADMIN_DB_URL,AUTH_GATEWAY_TEST_DB_URL --allow-net=127.0.0.1:5432 supabase/functions/_shared/booking-gateway_postgres_test.ts
