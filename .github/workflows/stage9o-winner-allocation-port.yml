@@ -1,0 +1,44 @@
+name: Stage 9O Winner Allocation Port
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch to verify
+        required: true
+        type: string
+        default: feat/stage9o-winner-allocation-port-20261214
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage9o-winner-allocation-port
+  cancel-in-progress: true
+
+jobs:
+  winner-allocation-port:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type check
+        working-directory: source
+        run: deno check supabase/functions/_shared/secure-random.ts supabase/functions/_shared/winner-allocation.ts supabase/functions/_shared/winner-allocation.test.ts
+
+      - name: Intended winner allocation tests
+        working-directory: source
+        run: deno test supabase/functions/_shared/winner-allocation.test.ts
