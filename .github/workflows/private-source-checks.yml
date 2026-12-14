@@ -480,8 +480,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8B_Transactional_Bookings.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8b_transactional_bookings.test.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8D_Admin_Booking_Queue.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8d_admin_booking_queue.test.sql
 
   stage8a-assistant-capability-authorization:
     if: inputs.ref == 'feat/assistant-server-authorization-20261214'
@@ -727,6 +725,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8B_Transactional_Bookings.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8b_transactional_bookings.test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8D_Admin_Booking_Queue.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage8d_admin_booking_queue.test.sql
 
       - name: Exercise the gateway handler against PostgreSQL
         working-directory: source
