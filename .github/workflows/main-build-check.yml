@@ -35,6 +35,7 @@ on:
           - security/validate-assistant-admin-record-responses
           - security/no-store-admin-responses
           - stage7-game-state-foundation
+          - feat/r75-readonly-backup-validator-20261215
         default: main
 
 permissions:
@@ -68,6 +69,12 @@ jobs:
       - name: TypeScript check
         working-directory: source
         run: bun run lint
+
+
+      - name: Read-only backup validator unit tests
+        if: inputs.ref == 'feat/r75-readonly-backup-validator-20261215'
+        working-directory: source
+        run: bun test src/utils/backupValidation.test.ts
 
       - name: Production build
         working-directory: source
