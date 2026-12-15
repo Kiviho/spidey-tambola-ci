@@ -1,0 +1,107 @@
+name: Stage 9Q-H Winner Claim Read Projection
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch
+        required: true
+        type: string
+        default: feat/stage9q-h-winner-claim-read-projection-20261215
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: spidey-test-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: spidey-test-only
+      PGDATABASE: postgres
+    steps:
+      - name: Checkout CI repository
+        uses: actions/checkout@v7
+        with:
+          path: ci
+          persist-credentials: false
+      - name: Checkout app source
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+      - name: Prepare isolated PostgreSQL roles and sessions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE ROLE auth_gateway_role NOLOGIN;
+          CREATE SCHEMA private_app;
+          GRANT USAGE ON SCHEMA private_app TO auth_gateway_role;
+          CREATE FUNCTION private_app.validate_admin_session_internal(p_session_token text)
+          RETURNS jsonb LANGUAGE sql STABLE AS $auth_stub$
+            SELECT CASE p_session_token
+              WHEN 'main-admin-test-session' THEN jsonb_build_object(
+                'valid',true,'session_id','550e8400-e29b-41d4-a716-446655000301',
+                'role','main_admin','assistant_id',NULL,'username','main_admin',
+                'display_name','Main Admin','permissions',NULL,'expires_at',now()+interval '1 hour')
+              WHEN 'assistant-without-live-calling' THEN jsonb_build_object(
+                'valid',true,'session_id','550e8400-e29b-41d4-a716-446655000302',
+                'role','assistant_admin','assistant_id','550e8400-e29b-41d4-a716-446655000312',
+                'username','read_only','display_name','Read Only',
+                'permissions',jsonb_build_object('manageMatches',false,'manageTicketQuantities',false,
+                'manageBookings',false,'manageLiveCalling',false,'manageAnnouncements',false,
+                'toggleBookingOpenClosed',false,'manageWinnerClaims',false,'manageWhatsappSettings',false),
+                'expires_at',now()+interval '1 hour')
+              WHEN 'assistant-with-claim-permission' THEN jsonb_build_object(
+                'valid',true,'session_id','550e8400-e29b-41d4-a716-446655000303',
+                'role','assistant_admin','assistant_id','550e8400-e29b-41d4-a716-446655000313',
+                'username','claim_manager','display_name','Claim Manager',
+                'permissions',jsonb_build_object('manageMatches',false,'manageTicketQuantities',false,
+                'manageBookings',false,'manageLiveCalling',false,'manageAnnouncements',false,
+                'toggleBookingOpenClosed',false,'manageWinnerClaims',true,'manageWhatsappSettings',false),
+                'expires_at',now()+interval '1 hour')
+              ELSE jsonb_build_object('valid',false,'role','unknown')
+            END;
+          $auth_stub$;
+          SQL
+      - name: Apply isolated migrations and run SQL projection tests
+        working-directory: source
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage7_Game_State_Foundation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage8A_Admin_Capability_Authorization.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9Q_D1_Transactional_Winner_Completion.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9Q_G_Transactional_Winner_Claims.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/Spidey_Tambola_Stage9Q_H_Winner_Claim_Read_Projection.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9qh_winner_claim_read_projection.test.sql
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check winner claim read gateway
+        working-directory: source
+        run: deno check supabase/functions/winner-claim-read-gateway/index.ts
+      - name: Test winner claim read gateway
+        working-directory: source
+        run: deno test supabase/functions/_shared/winner-claim-read-gateway_test.ts
+      - name: Report source revision
+        working-directory: source
+        run: echo "App commit $(git rev-parse HEAD)"
