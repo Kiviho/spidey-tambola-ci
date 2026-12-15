@@ -1,0 +1,75 @@
+name: Stage 9Q-I Winner Claim Read Client Adapter
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch to verify
+        required: true
+        type: string
+        default: feat/stage9q-i-winner-claim-read-client-adapter-20261215
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage9q-i-winner-claim-read-client-adapter
+  cancel-in-progress: true
+
+jobs:
+  winner-claim-read-client-adapter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Report checked-out app source revision
+        working-directory: source
+        run: |
+          echo "Requested app ref: ${{ inputs.ref }}"
+          echo "Checked-out app commit: $(git rev-parse HEAD)"
+          git status --short
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Stage 9Q-I winner claim read adapter tests
+        working-directory: source
+        run: bun test src/services/winnerClaimReadApi.test.ts
+
+      - name: Existing server adapter regression tests
+        working-directory: source
+        run: |
+          bun test src/services/winnerCompletionApi.test.ts
+          bun test src/services/liveCallApi.test.ts
+          bun test src/services/mainAdminGameStateApi.test.ts
+          bun test src/services/assistantGameStateApi.test.ts
+
+      - name: Production build
+        working-directory: source
+        run: bun run build
+
+      - name: Verify winner claim read adapter remains isolated
+        working-directory: source
+        shell: bash
+        run: |
+          if grep -nE "winnerClaimReadApi|readWinnerClaimProjection" src/App.tsx src/services/asyncDataService.ts; then
+            echo "The Stage 9Q-I adapter was unexpectedly wired into active application state."
+            exit 1
+          fi
+          echo "Stage 9Q-I adapter remains isolated; localStorage remains active."
