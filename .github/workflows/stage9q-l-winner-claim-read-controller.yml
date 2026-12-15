@@ -6,7 +6,7 @@ on:
         description: App feature branch to test
         required: true
         type: string
-        default: feat/stage9q-l-winner-claim-read-controller-20261215
+        default: test/stage9q-l-controller-runtime-20261215
 permissions:
   contents: read
 jobs:
@@ -35,7 +35,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Test winner claim projection and read adapter contracts
         working-directory: source
-        run: bun test src/utils/winnerClaimProjectionOverlay.test.ts src/services/winnerClaimReadApi.test.ts
+        run: bun test src/utils/winnerClaimProjectionOverlay.test.ts src/services/winnerClaimReadApi.test.ts src/services/useWinnerClaimProjection.test.ts
       - name: Type-check application and controller
         working-directory: source
         run: bun run lint
