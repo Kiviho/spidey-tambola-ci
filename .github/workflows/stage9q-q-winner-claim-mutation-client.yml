@@ -1,0 +1,79 @@
+name: Stage 9Q-Q Winner Claim Mutation Client Adapter
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch to verify
+        required: true
+        type: string
+        default: feat/stage9q-q-winner-claim-mutation-client-20261215
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage9q-q-winner-claim-mutation-client
+  cancel-in-progress: true
+
+jobs:
+  winner-claim-mutation-client-adapter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out CI workflow source
+        uses: actions/checkout@v7
+        with:
+          path: ci
+          persist-credentials: false
+
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Report checked-out app revision
+        working-directory: source
+        run: |
+          echo "Requested app ref: ${{ inputs.ref }}"
+          echo "Checked-out app commit: $(git rev-parse HEAD)"
+          git status --short
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Stage 9Q-Q mutation adapter tests
+        working-directory: source
+        run: bun test src/services/winnerClaimMutationApi.test.ts
+
+      - name: Winner-claim read and overlay regression tests
+        working-directory: source
+        run: |
+          bun test src/services/winnerClaimReadApi.test.ts
+          bun test src/utils/winnerClaimProjectionOverlay.test.ts
+
+      - name: Production build
+        working-directory: source
+        run: bun run build
+
+      - name: Verify mutation adapter remains isolated from active UI
+        working-directory: source
+        shell: bash
+        run: |
+          if grep -nE "winnerClaimMutationApi|mutateWinnerClaim" src/App.tsx src/components/admin/AdminDashboard.tsx src/components/WinnersView.tsx; then
+            echo "The Stage 9Q-Q mutation adapter was unexpectedly wired into the Admin UI."
+            exit 1
+          fi
+          echo "Mutation adapter remains isolated; no local/server dual-write was introduced."
