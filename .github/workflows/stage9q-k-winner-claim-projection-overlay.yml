@@ -1,0 +1,47 @@
+name: Stage 9Q-K Winner Claim Projection Overlay
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: App feature branch to test
+        required: true
+        type: string
+        default: feat/stage9q-k-winner-claim-projection-overlay-20261215
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout CI repository
+        uses: actions/checkout@v7
+        with:
+          path: ci
+          persist-credentials: false
+      - name: Checkout app source
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install app dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+      - name: Test isolated projection overlay and read adapter
+        working-directory: source
+        run: bun test src/utils/winnerClaimProjectionOverlay.test.ts src/services/winnerClaimReadApi.test.ts
+      - name: Type-check application
+        working-directory: source
+        run: bun run lint
+      - name: Build application
+        working-directory: source
+        run: bun run build
+      - name: Report exact app revision
+        working-directory: source
+        run: echo "App commit $(git rev-parse HEAD)"
