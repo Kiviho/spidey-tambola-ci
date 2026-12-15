@@ -1,0 +1,108 @@
+name: Stage 9Q-R1 Winner Claim Mutation Gateway Config Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Private app feature branch to verify
+        required: true
+        type: string
+        default: fix/stage9qr-mutation-gateway-jwt-config-20261215
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage9q-r1-mutation-gateway-config-check
+  cancel-in-progress: true
+
+jobs:
+  winner-claim-mutation-gateway-config:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out CI workflow source
+        uses: actions/checkout@v7
+        with:
+          path: ci
+          persist-credentials: false
+
+      - name: Check out private app source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Report checked-out app revision
+        working-directory: source
+        run: |
+          echo "Requested app ref: ${{ inputs.ref }}"
+          echo "Checked-out app commit: $(git rev-parse HEAD)"
+          git status --short
+
+      - name: Validate Supabase function configuration
+        working-directory: source
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import tomllib
+
+          path = pathlib.Path("supabase/config.toml")
+          config = tomllib.loads(path.read_text(encoding="utf-8"))
+          functions = config.get("functions", {})
+          required = [
+              "admin-login",
+              "admin-setup",
+              "admin-session",
+              "admin-logout",
+              "admin-management",
+              "admin-game-state",
+              "public-match-state",
+              "booking-gateway",
+              "ticket-quantity-gateway",
+              "create-upcoming-match",
+              "winner-completion-gateway",
+              "winner-claim-read-gateway",
+              "winner-claim-mutation-gateway",
+          ]
+          missing = [name for name in required if functions.get(name, {}).get("verify_jwt") is not False]
+          if missing:
+              raise SystemExit("Expected verify_jwt = false for custom-auth endpoints: " + ", ".join(missing))
+          print(f"Validated {len(required)} custom-auth Edge Function JWT settings.")
+          PY
+
+      - name: Verify mutation gateway files exist
+        working-directory: source
+        run: |
+          test -f supabase/functions/winner-claim-mutation-gateway/index.ts
+          test -f supabase/functions/_shared/winner-claim-mutation-gateway.ts
+          test -f supabase/functions/_shared/winner-claim-mutation-gateway-db.ts
+          test -f supabase/functions/_shared/winner-claim-mutation-gateway_test.ts
+          echo "Mutation gateway entrypoint, handler, DB adapter, and tests are present."
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run mutation gateway request tests
+        working-directory: source
+        run: deno test supabase/functions/_shared/winner-claim-mutation-gateway_test.ts
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        working-directory: source
+        run: bun run lint
+
+      - name: Production build
+        working-directory: source
+        run: bun run build
