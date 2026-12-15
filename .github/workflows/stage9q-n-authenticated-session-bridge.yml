@@ -33,9 +33,21 @@ jobs:
       - name: Install app dependencies
         working-directory: source
         run: bun install --frozen-lockfile
-      - name: Test authenticated session bridge and winner-claim regressions
+      # Run each test file in a fresh Bun process. The hook lifecycle test
+      # deliberately mocks React and the read adapter; keeping it in a shared
+      # process can contaminate the adapter suite through module caching.
+      - name: Test authenticated session bridge
         working-directory: source
-        run: bun test src/services/authenticatedWinnerClaimSession.test.ts src/utils/winnerClaimProjectionOverlay.test.ts src/services/winnerClaimReadApi.test.ts src/services/useWinnerClaimProjection.test.ts
+        run: bun test src/services/authenticatedWinnerClaimSession.test.ts
+      - name: Test winner-claim projection overlay
+        working-directory: source
+        run: bun test src/utils/winnerClaimProjectionOverlay.test.ts
+      - name: Test winner-claim read adapter
+        working-directory: source
+        run: bun test src/services/winnerClaimReadApi.test.ts
+      - name: Test winner-claim controller lifecycle
+        working-directory: source
+        run: bun test src/services/useWinnerClaimProjection.test.ts
       - name: Type-check application
         working-directory: source
         run: bun run lint
