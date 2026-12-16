@@ -380,6 +380,30 @@ jobs:
           path: source
           persist-credentials: false
 
+      - name: Verify custom-session Edge Function JWT gates
+        working-directory: source
+        run: |
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          config = tomllib.loads(Path("supabase/config.toml").read_text(encoding="utf-8"))
+          functions = config.get("functions", {})
+          expected = (
+              "assistant-game-state",
+              "admin-match-operations",
+              "live-call-gateway",
+          )
+          for name in expected:
+              actual = functions.get(name, {}).get("verify_jwt")
+              if actual is not False:
+                  raise SystemExit(
+                      f"FAIL: [functions.{name}] verify_jwt must be false; got {actual!r}"
+                  )
+              print(f"PASS: [functions.{name}] verify_jwt = false")
+          print("PASS: all three custom-session JWT gates are configured correctly")
+          PY
+
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
