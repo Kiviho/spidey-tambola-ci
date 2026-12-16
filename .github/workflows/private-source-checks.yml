@@ -22,6 +22,7 @@ on:
           - feat/server-game-state-write-client-20261213
           - feat/assistant-server-authorization-20261214
           - feat/stage8b-transactional-bookings-20261214
+          - test/stage8b-admin-http-contracts-20261216
           - feat/stage8c-booking-gateway-20261214
           - feat/stage8c-turnstile-verifier-tests-20261214
           - feat/stage8d-admin-booking-queue-20261214
@@ -758,3 +759,39 @@ jobs:
           AUTH_GATEWAY_TEST_ADMIN_DB_URL: postgres://postgres:spidey-test-only@127.0.0.1:5432/postgres
           AUTH_GATEWAY_TEST_DB_URL: postgres://auth_gateway_role:gateway-test-only@127.0.0.1:5432/postgres
         run: deno test --allow-env=AUTH_GATEWAY_TEST_ADMIN_DB_URL,AUTH_GATEWAY_TEST_DB_URL --allow-net=127.0.0.1:5432 supabase/functions/_shared/booking-gateway_postgres_test.ts
+
+  stage8b-admin-http-contracts:
+    if: inputs.ref == 'test/stage8b-admin-http-contracts-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out private source (read-only)
+        uses: actions/checkout@v7
+        with:
+          repository: Kiviho/Spidey-Tambola-
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SPIDEY_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
+      - name: Run Admin login HTTP contract tests
+        working-directory: source
+        run: deno test supabase/functions/admin-login/handler_test.ts
+
+      - name: Run Admin session HTTP contract tests
+        working-directory: source
+        run: deno test supabase/functions/admin-session/handler_test.ts
+
+      - name: Run Admin logout HTTP contract tests
+        working-directory: source
+        run: deno test supabase/functions/admin-logout/handler_test.ts
+
+      - name: Type-check Admin authentication Edge Functions
+        working-directory: source
+        run: |
+          deno check supabase/functions/admin-login/index.ts
+          deno check supabase/functions/admin-session/index.ts
+          deno check supabase/functions/admin-logout/index.ts
