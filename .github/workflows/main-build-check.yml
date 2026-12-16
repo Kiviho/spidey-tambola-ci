@@ -36,6 +36,7 @@ on:
           - security/no-store-admin-responses
           - stage7-game-state-foundation
           - feat/r75-readonly-backup-validator-20261215
+          - feat/stage8b-transactional-bookings-20261214
         default: main
 
 permissions:
