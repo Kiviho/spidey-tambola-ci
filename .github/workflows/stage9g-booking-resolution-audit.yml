@@ -177,3 +177,10 @@ jobs:
       - name: Run Stage 9G booking audit regression tests
         working-directory: source
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/stage9g_booking_resolution_audit.test.sql
+
+      - name: Run Stage 9G two-session concurrency test
+        working-directory: source
+        run: >-
+          psql -v ON_ERROR_STOP=1
+          -v conninfo="host=$PGHOST port=$PGPORT dbname=$PGDATABASE user=$PGUSER password=$PGPASSWORD"
+          -f supabase/tests/stage9g_booking_resolution_audit_concurrency.test.sql
